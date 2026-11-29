@@ -37,7 +37,9 @@ const server = http.createServer(async (req, res) => {
 
   if (reqPath === '/api/air-assistant') {
     const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
+    for await (const chunk of req) {
+      chunks.push(chunk);
+    }
     const bodyBuf = Buffer.concat(chunks);
     const webReq = new Request(url.toString(), {
       method: req.method,

@@ -1,13 +1,26 @@
 import { getAqiCategory } from '../core/aqiEngine.js';
 import { escapeHtml } from '../core/sanitize.js';
 
+/**
+ * Formats an ISO timestamp string to HH:MM for chart axis labels.
+ * @param {string} iso
+ * @returns {string}
+ */
 function shortHour(iso) {
   const m = String(iso || '').match(/T(\d{2}:\d{2})/);
   return m ? m[1] : String(iso || '').slice(-5);
 }
 
+/**
+ * Renders an accessible 24-hour US AQI SVG bar chart with keyboard-focusable bars.
+ * @param {HTMLElement | null} containerEl
+ * @param {HTMLElement | null} readoutEl
+ * @param {{ time?: string[], us_aqi?: number[] }} [hourly]
+ */
 export function renderForecastSvgChart(containerEl, readoutEl, hourly = {}) {
-  if (!containerEl) return;
+  if (!containerEl) {
+    return;
+  }
   const times = (hourly.time || []).slice(0, 24);
   const values = (hourly.us_aqi || []).slice(0, 24).map(v => Math.max(0, Math.round(Number(v) || 0)));
 
@@ -65,7 +78,7 @@ export function renderForecastSvgChart(containerEl, readoutEl, hourly = {}) {
     </svg>
   `;
 
-  if (readoutEl) {
+  if (readoutEl && typeof containerEl.querySelectorAll === 'function') {
     containerEl.querySelectorAll('.forecast-bar').forEach(bar => {
       const updateReadout = () => {
         readoutEl.textContent = `${bar.dataset.hour} — Predicted US AQI: ${bar.dataset.aqi} (${bar.dataset.cat})`;

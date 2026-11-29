@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 
 import handler, { __resetRateLimitStore } from '../netlify/functions/air-assistant.mjs';
 
-function makeReq(method, body, headers = {}) {
+function makeReq(method, body, headers = { 'Content-Type': 'application/json' }) {
   return new Request('https://aeropulse.example/api/air-assistant', {
     method,
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers,
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
   });
 }
@@ -16,6 +16,17 @@ test('air-assistant rejects non-POST methods with 405 and Allow header', async (
   const res = await handler(makeReq('GET'), { ip: '10.0.0.1' });
   assert.equal(res.status, 405);
   assert.equal(res.headers.get('Allow'), 'POST');
+});
+
+test('air-assistant rejects non-JSON Content-Type with 415 and oversized payload with 413', async () => {
+  __resetRateLimitStore();
+
+  const badType = await handler(makeReq('POST', 'question=hi', { 'Content-Type': 'text/plain' }), { ip: '10.0.0.10' });
+  assert.equal(badType.status, 415);
+
+  const hugeBody = JSON.stringify({ question: 'hi', padding: 'a'.repeat(17000) });
+  const tooLarge = await handler(makeReq('POST', hugeBody), { ip: '10.0.0.10' });
+  assert.equal(tooLarge.status, 413);
 });
 
 test('air-assistant validates JSON body, empty question, and 500-char limit', async () => {
@@ -31,13 +42,13 @@ test('air-assistant validates JSON body, empty question, and 500-char limit', as
   assert.equal(longQ.status, 400);
 });
 
-test('air-assistant returns grounded 200 JSON response with Cache-Control: no-store', async () => {
+test('air-assistant returns grounded 200 JSON and normalizes unknown profileId', async () => {
   __resetRateLimitStore();
   const res = await handler(
     makeReq('POST', {
       question: 'Should I wear an N95 mask on my morning commute?',
       city: 'New Delhi',
-      profileId: 'asthma',
+      profileId: 'untrusted_injected_profile',
       current: { us_aqi: 192, pm2_5: 108.5 },
       forecastSummary: { startTime: '2026-11-29T14:00', endTime: '2026-11-29T16:00', avgAqi: 140, peakTime: '2026-11-29T08:00', peakAqi: 215 }
     }),

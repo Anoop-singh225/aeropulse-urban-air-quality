@@ -33,7 +33,16 @@
     <div class="container city-nav-inner">
       <div class="search-cluster">
         <label for="citySearchInput" class="sr-only">Search any global city for live air quality</label>
-        <input id="citySearchInput" type="search" placeholder="Search city (e.g. Delhi, Mumbai, London)..." autocomplete="off" />
+        <input
+          id="citySearchInput"
+          type="search"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="citySearchDropdown"
+          aria-autocomplete="list"
+          placeholder="Search city (e.g. Delhi, Mumbai, London)..."
+          autocomplete="off"
+        />
         <div id="citySearchDropdown" class="search-dropdown hidden" role="listbox" aria-label="Matching cities"></div>
       </div>
 

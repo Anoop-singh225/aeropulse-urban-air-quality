@@ -13,16 +13,21 @@ const distDir = path.join(rootDir, 'dist');
 
 function walkFiles(dir) {
   const out = [];
-  if (!fs.existsSync(dir)) return out;
+  if (!fs.existsSync(dir)) {
+    return out;
+  }
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walkFiles(full));
-    else if (/\.(js|mjs|html|css)$/i.test(entry.name)) out.push(full);
+    if (entry.isDirectory()) {
+      out.push(...walkFiles(full));
+    } else if (/\.(js|mjs|html|css)$/i.test(entry.name)) {
+      out.push(full);
+    }
   }
   return out;
 }
 
-test('WCAG 2.1 AA landmarks, skip link, aria-live, labels, high-contrast & reduced-motion exist', () => {
+test('WCAG 2.1 AA landmarks, combobox ARIA, skip link, aria-live, labels, high-contrast & reduced-motion exist', () => {
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(publicDir, 'styles.css'), 'utf8');
 
@@ -32,6 +37,9 @@ test('WCAG 2.1 AA landmarks, skip link, aria-live, labels, high-contrast & reduc
   assert.match(html, /<main\s+id="main-content"/);
   assert.match(html, /<footer\b/);
   assert.match(html, /<h1\b/);
+  assert.match(html, /role="combobox"/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /aria-controls="citySearchDropdown"/);
   assert.match(html, /aria-live="polite"/);
   assert.match(html, /role="alert"/);
   assert.match(html, /<label\s+for="citySearchInput"/);
@@ -43,7 +51,10 @@ test('WCAG 2.1 AA landmarks, skip link, aria-live, labels, high-contrast & reduc
   assert.match(css, /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/);
 });
 
-test('Security headers in netlify.toml and zero unsafe JS patterns in src/ & public/', () => {
+test('Security headers, ESLint config, MIT license & zero unsafe JS patterns in src/ & public/', () => {
+  assert.ok(fs.existsSync(path.join(rootDir, 'eslint.config.mjs')), 'Missing eslint.config.mjs');
+  assert.ok(fs.existsSync(path.join(rootDir, 'LICENSE')), 'Missing LICENSE');
+
   const toml = fs.readFileSync(path.join(rootDir, 'netlify.toml'), 'utf8');
   assert.match(toml, /Strict-Transport-Security/i);
   assert.match(toml, /X-Frame-Options\s*=\s*"DENY"/i);

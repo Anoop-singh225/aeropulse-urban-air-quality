@@ -244,7 +244,12 @@ body {
   display: flex;
   justify-content: space-between;
 }
-.search-option:hover { background: var(--surface-alt); }
+.search-option:hover,
+.search-option[aria-selected="true"] {
+  background: var(--surface-alt);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 
 .preset-chips {
   display: flex;

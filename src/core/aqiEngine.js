@@ -91,7 +91,9 @@ export const HEALTH_PROFILES = [
 export function getAqiCategory(usAqi) {
   const val = Math.max(0, Number(usAqi) || 0);
   for (const band of EPA_BANDS) {
-    if (val <= band.max) return { ...band, aqi: Math.round(val) };
+    if (val <= band.max) {
+      return { ...band, aqi: Math.round(val) };
+    }
   }
   return { ...EPA_BANDS[5], aqi: Math.round(val) };
 }
@@ -230,7 +232,9 @@ export function findBestOutdoorWindow(hourlyTimes = [], hourlyAqi = []) {
 }
 
 function formatHourShort(iso) {
-  if (!iso) return 'N/A';
+  if (!iso) {
+    return 'N/A';
+  }
   const m = String(iso).match(/T(\d{2}:\d{2})/);
   return m ? m[1] : String(iso);
 }

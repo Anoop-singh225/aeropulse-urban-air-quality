@@ -2,6 +2,17 @@ import { LruTtlCache } from './cache.js';
 import { findBestOutdoorWindow, generateGroundedFallbackReply } from './aqiEngine.js';
 import { sanitizeQuery } from './sanitize.js';
 
+/**
+ * @typedef {object} CityLocation
+ * @property {string} id
+ * @property {string} name
+ * @property {string} admin1
+ * @property {string} country
+ * @property {number} latitude
+ * @property {number} longitude
+ */
+
+/** @type {CityLocation[]} */
 export const PRESET_CITIES = [
   { id: 'delhi', name: 'New Delhi', admin1: 'Delhi', country: 'India', latitude: 28.6139, longitude: 77.209 },
   { id: 'mumbai', name: 'Mumbai', admin1: 'Maharashtra', country: 'India', latitude: 19.076, longitude: 72.8777 },
@@ -15,20 +26,39 @@ export const PRESET_CITIES = [
 const geoCache = new LruTtlCache({ maxEntries: 50, ttlMs: 10 * 60 * 1000 });
 const airCache = new LruTtlCache({ maxEntries: 60, ttlMs: 5 * 60 * 1000 });
 
+/** Clears internal API caches (useful for test isolation). */
+export function __clearApiCaches() {
+  geoCache.clear();
+  airCache.clear();
+}
+
+/**
+ * Searches cities via Open-Meteo Geocoding API with LRU+TTL caching.
+ * @param {string} query
+ * @param {object} [options]
+ * @param {AbortSignal} [options.signal]
+ * @returns {Promise<CityLocation[]>}
+ */
 export async function searchCities(query, { signal } = {}) {
   const clean = sanitizeQuery(query);
-  if (clean.length < 2) return [];
+  if (clean.length < 2) {
+    return [];
+  }
 
-  const cached = geoCache.get(clean.toLowerCase());
-  if (cached) return cached;
+  const cached = /** @type {CityLocation[] | undefined} */ (geoCache.get(clean.toLowerCase()));
+  if (cached) {
+    return cached;
+  }
 
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=6&language=en&format=json`;
   const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`Geocoding failed (${res.status})`);
+  if (!res.ok) {
+    throw new Error(`Geocoding failed (${res.status})`);
+  }
   const data = await res.json();
 
   const mapped = (data.results || []).map(r => ({
-    id: `${r.latitude.toFixed(3)}_${r.longitude.toFixed(3)}`,
+    id: `${Number(r.latitude).toFixed(3)}_${Number(r.longitude).toFixed(3)}`,
     name: r.name,
     admin1: r.admin1 || '',
     country: r.country || '',
@@ -40,6 +70,11 @@ export async function searchCities(query, { signal } = {}) {
   return mapped;
 }
 
+/**
+ * Generates deterministic offline fallback telemetry so UI stays resilient during network outages.
+ * @param {CityLocation} city
+ * @returns {object}
+ */
 function buildFallbackTelemetry(city) {
   const now = new Date();
   const baseAqi = city.id === 'delhi' ? 178 : city.id === 'bengaluru' ? 58 : 104;
@@ -74,10 +109,19 @@ function buildFallbackTelemetry(city) {
   };
 }
 
+/**
+ * Fetches live air quality telemetry and 24-hour forecast for a given city.
+ * @param {CityLocation} city
+ * @param {object} [options]
+ * @param {AbortSignal} [options.signal]
+ * @returns {Promise<object>}
+ */
 export async function fetchCityAirQuality(city, { signal } = {}) {
   const key = `${Number(city.latitude).toFixed(3)}:${Number(city.longitude).toFixed(3)}`;
   const cached = airCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const url =
     `https://air-quality-api.open-meteo.com/v1/air-quality` +
@@ -89,14 +133,18 @@ export async function fetchCityAirQuality(city, { signal } = {}) {
 
   try {
     const res = await fetch(url, { signal });
-    if (!res.ok) throw new Error(`Air Quality API error (${res.status})`);
+    if (!res.ok) {
+      throw new Error(`Air Quality API error (${res.status})`);
+    }
     const data = await res.json();
 
     const nowHourIso = String(data.current?.time || '').slice(0, 13);
     const allTimes = data.hourly?.time || [];
     const allAqi = data.hourly?.us_aqi || [];
     let startIdx = allTimes.findIndex(t => String(t).startsWith(nowHourIso));
-    if (startIdx < 0) startIdx = 0;
+    if (startIdx < 0) {
+      startIdx = 0;
+    }
 
     const payload = {
       city,
@@ -111,11 +159,24 @@ export async function fetchCityAirQuality(city, { signal } = {}) {
     airCache.set(key, payload);
     return payload;
   } catch (err) {
-    if (err?.name === 'AbortError') throw err;
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
+    console.warn('Air quality fetch failed; using offline fallback:', err?.message || 'unknown');
     return buildFallbackTelemetry(city);
   }
 }
 
+/**
+ * Calls the serverless Gen-AI assistant endpoint with deterministic telemetry-grounded fallback.
+ * @param {object} params
+ * @param {string} params.question
+ * @param {CityLocation} params.city
+ * @param {object} params.current
+ * @param {object} params.hourly
+ * @param {string} params.profileId
+ * @returns {Promise<{answer: string, engine: string, model: string, generatedAt: string}>}
+ */
 export async function askAirAssistant({ question, city, current, hourly, profileId }) {
   const forecastSummary = findBestOutdoorWindow(hourly?.time || [], hourly?.us_aqi || []);
   try {
@@ -136,7 +197,10 @@ export async function askAirAssistant({ question, city, current, hourly, profile
     }
     return await res.json();
   } catch (err) {
-    if (/rate limit/i.test(String(err?.message || ''))) throw err;
+    if (/rate limit/i.test(String(err?.message || ''))) {
+      throw err;
+    }
+    console.warn('AI assistant request fell back locally:', err?.message || 'unknown');
     return {
       answer: generateGroundedFallbackReply({
         question,

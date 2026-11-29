@@ -50,8 +50,12 @@ test('buildHealthAdvisory escalates risk tier for asthma/child/senior & athlete 
 test('findBestOutdoorWindow locates cleanest contiguous 3-hour window and peak hour', () => {
   const times = Array.from({ length: 24 }, (_, i) => `2026-11-29T${String(i).padStart(2, '0')}:00`);
   const aqi = times.map((_, i) => {
-    if (i >= 13 && i <= 15) return 45; // cleanest 3h window
-    if (i === 8) return 220; // peak hour
+    if (i >= 13 && i <= 15) {
+      return 45;
+    }
+    if (i === 8) {
+      return 220;
+    }
     return 120;
   });
   const win = findBestOutdoorWindow(times, aqi);

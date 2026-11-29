@@ -10,6 +10,9 @@ const publicDir = path.join(rootDir, 'public');
 const distDir = path.join(rootDir, 'dist');
 const assetsDir = path.join(distDir, 'assets');
 
+/**
+ * Bundles frontend modules and emits cache-busted production assets into dist/.
+ */
 async function build() {
   fs.mkdirSync(distDir, { recursive: true });
   fs.mkdirSync(assetsDir, { recursive: true });
@@ -33,7 +36,9 @@ async function build() {
 
   const jsFile = result.outputFiles.find(f => f.path.endsWith('.js'));
   const mapFile = result.outputFiles.find(f => f.path.endsWith('.js.map'));
-  if (!jsFile) throw new Error('esbuild failed to produce JS bundle');
+  if (!jsFile) {
+    throw new Error('esbuild failed to produce JS bundle');
+  }
 
   const hash = crypto.createHash('sha256').update(jsFile.contents).digest('hex').slice(0, 8);
   const bundleName = `app.${hash}.js`;
