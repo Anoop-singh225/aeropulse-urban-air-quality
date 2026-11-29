@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AeroPulse — Real-time Urban Air Quality Assistant with WHO benchmarks, 24h clean-air windows, WCAG 2.1 AA accessibility, and Google Gemini AI guidance." />
+  <title>AeroPulse — Urban Air Quality Assistant</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="top-bar">
+    <div class="container top-bar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">AP</div>
+        <div>
+          <h1 class="brand-title">AeroPulse</h1>
+          <p class="brand-sub">Urban Air Quality Assistant · Live Telemetry &amp; Gemini AI</p>
+        </div>
+      </div>
+
+      <div class="theme-group" role="group" aria-label="Display contrast theme">
+        <button class="theme-btn" data-theme-choice="light" type="button" aria-pressed="true">☀️ Light</button>
+        <button class="theme-btn" data-theme-choice="dark" type="button" aria-pressed="false">🌙 Dark</button>
+        <button class="theme-btn" data-theme-choice="high-contrast" type="button" aria-pressed="false">◐ High Contrast</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="city-nav" aria-label="City selection and search">
+    <div class="container city-nav-inner">
+      <div class="search-cluster">
+        <label for="citySearchInput" class="sr-only">Search any global city for live air quality</label>
+        <input id="citySearchInput" type="search" placeholder="Search city (e.g. Delhi, Mumbai, London)..." autocomplete="off" />
+        <div id="citySearchDropdown" class="search-dropdown hidden" role="listbox" aria-label="Matching cities"></div>
+      </div>
+
+      <button id="btnUseLocation" class="action-btn" type="button">📍 Use My Location</button>
+
+      <div id="presetCitiesRow" class="preset-chips" role="group" aria-label="Popular Indian cities"></div>
+    </div>
+  </nav>
+
+  <main id="main-content" class="container main-grid" tabindex="-1">
+    <div id="statusAnnouncer" class="sr-only" aria-live="polite"></div>
+
+    <div id="hazardAlertBanner" class="hazard-banner hidden" role="alert"></div>
+
+    <!-- HERO AQI CARD -->
+    <section class="card hero-card" aria-labelledby="heroHeading">
+      <div class="hero-top">
+        <div>
+          <h2 id="heroHeading" class="city-heading">Loading air quality...</h2>
+          <p id="heroUpdatedText" class="muted" aria-live="polite">Fetching latest sensor readings...</p>
+        </div>
+        <button id="btnRefreshData" class="soft-btn" type="button">↻ Refresh</button>
+      </div>
+
+      <div class="hero-metrics">
+        <div id="heroAqiBadge" class="aqi-badge good">
+          <div class="aqi-score-row">
+            <span id="heroAqiIcon" aria-hidden="true">🟢</span>
+            <span id="heroAqiValue" class="aqi-number">--</span>
+          </div>
+          <div id="heroAqiLabel" class="aqi-category">Good</div>
+          <div class="aqi-scale-note">US EPA AQI Scale (0–500)</div>
+        </div>
+
+        <div class="hero-summary">
+          <p id="heroGuidanceText" class="guidance-lead">Checking pollutant dispersion...</p>
+          <div class="quick-stats">
+            <div class="stat-pill"><span>Dominant</span><strong id="statDominant">--</strong></div>
+            <div class="stat-pill"><span>European AQI</span><strong id="statEuAqi">--</strong></div>
+            <div class="stat-pill"><span>UV Index</span><strong id="statUv">--</strong></div>
+            <div class="stat-pill"><span>Dust</span><strong id="statDust">--</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- POLLUTANT WHO BENCHMARK GRID -->
+    <section class="card" aria-labelledby="pollutantsHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="pollutantsHeading">Pollutant Breakdown vs WHO 24h Safe Limits</h2>
+          <p class="muted">Live concentrations in µg/m³ benchmarked against World Health Organization guidelines</p>
+        </div>
+      </div>
+      <div id="pollutantsGrid" class="pollutants-grid"></div>
+    </section>
+
+    <!-- 24-HOUR FORECAST & CLEAN WINDOW FINDER -->
+    <section class="card" aria-labelledby="forecastHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="forecastHeading">24-Hour Air Quality Forecast &amp; Clean-Air Window</h2>
+          <p id="chartHoverReadout" class="muted" aria-live="polite">Hover or focus any hourly bar to inspect predicted US AQI</p>
+        </div>
+      </div>
+
+      <div id="windowCallouts" class="window-grid"></div>
+      <div id="forecastChartContainer" class="chart-box"></div>
+    </section>
+
+    <!-- PERSONALIZED HEALTH & COMMUTE ADVISORY -->
+    <section class="card" aria-labelledby="advisoryHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="advisoryHeading">Personalized Health &amp; Commute Advisory</h2>
+          <p class="muted">Select your risk profile to dynamically adjust safety thresholds and daily guidance</p>
+        </div>
+      </div>
+
+      <div id="healthProfilesRow" class="profile-chips" role="group" aria-label="Health risk profile"></div>
+      <div id="healthAdvisoryBody" class="advisory-grid"></div>
+    </section>
+
+    <!-- MULTI-CITY COMPARISON TABLE -->
+    <section class="card" aria-labelledby="compareHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="compareHeading">Live Multi-City Comparison</h2>
+          <p class="muted">Side-by-side live pollution benchmark across urban centers</p>
+        </div>
+        <button id="btnPinCurrentCity" class="soft-btn" type="button">＋ Add Active City</button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="compare-table">
+          <caption>Live US AQI, PM2.5, and dominant pollutant comparison</caption>
+          <thead>
+            <tr>
+              <th scope="col">City</th>
+              <th scope="col">US AQI</th>
+              <th scope="col">PM2.5 (µg/m³)</th>
+              <th scope="col">Primary Driver</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="compareTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- GEN-AI URBAN AIR QUALITY ASSISTANT -->
+    <section class="card ai-card" aria-labelledby="aiHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="aiHeading">✨ AeroPulse Gen-AI Health &amp; Commute Assistant</h2>
+          <p class="muted">Powered by Google Gemini (grounded in live city sensor telemetry &amp; your selected profile)</p>
+        </div>
+        <span id="aiEnginePill" class="engine-badge">Ready</span>
+      </div>
+
+      <div id="aiChatHistory" class="ai-chat-log" aria-live="polite"></div>
+
+      <div class="ai-prompts" role="group" aria-label="Suggested questions">
+        <button class="prompt-chip" type="button">Is it safe to jog or exercise outdoors today?</button>
+        <button class="prompt-chip" type="button">Which mask should I wear for my commute right now?</button>
+        <button class="prompt-chip" type="button">When is the cleanest time to open house windows?</button>
+        <button class="prompt-chip" type="button">Give a 3-point summary for children &amp; seniors.</button>
+      </div>
+
+      <form id="aiQuestionForm" class="ai-form">
+        <label for="aiQuestionInput" class="sr-only">Ask AeroPulse AI about current air quality</label>
+        <input id="aiQuestionInput" type="text" maxlength="500" required placeholder="Ask about running, masks, school commute, windows, or indoor air..." />
+        <button id="btnAskAi" class="primary-btn" type="submit">Ask AI</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <span><strong>AeroPulse</strong> · Urban Air Quality Assistant</span>
+      <span>Live Telemetry: Open-Meteo Air Quality &amp; Geocoding · Guidelines: US EPA &amp; WHO 2021 · AI: Google Gemini</span>
+    </div>
+  </footer>
+
+  <script type="module" src="__AP_SCRIPT__"></script>
+</body>
+</html>
